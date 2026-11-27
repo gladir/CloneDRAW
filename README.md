@@ -87,7 +87,7 @@ Apercu de PAINT :
 	</tr>
 </table>
 
-Aperçu de Photoshop :
+Aperçu de PhotoEditor :
 
 <img width="639" height="475" alt="image" src="https://github.com/user-attachments/assets/3d8e4b14-c858-46b8-9fbf-f0c0d8ef4330" />
 

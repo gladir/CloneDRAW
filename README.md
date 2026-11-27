@@ -361,7 +361,7 @@ Voici la liste des différents fichiers proposés dans CloneDRAW :
 		</tr>
 		<tr>
 			<td><b>PSP.PAS</b></td>
-			<td>Cette commande permet de lancer un clone de Photoshop.</td>
+			<td>Cette commande permet de lancer PhotoEditor.</td>
 		</tr>
 		<tr>
 			<td><b>SCAN.PAS</b></td>

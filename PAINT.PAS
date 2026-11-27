@@ -12412,7 +12412,101 @@ Var
  MX, MY, MB: Integer;
  PrevB: Integer;
  Lines: Array[1..16] of String;
- LineCount, I, StartPos: Integer;
+ LineCount, I, StartPos, ArtH: Integer;
+ Procedure DrawAboutPainter(CX, Y: Integer);
+ Var J: Integer;
+
+  Procedure Oval(X, CY, RX, RY: Integer; C: Byte);
+  Begin
+   SetColor(C);
+   SetFillStyle(SolidFill, C);
+   FillEllipse(X, CY, RX, RY);
+  End;
+
+ Begin
+  { Framed parchment: a Renaissance painter with a long flowing beard. }
+  SetFillStyle(SolidFill, Brown);
+  Bar(CX-132,Y,CX+132,Y+116);
+  SetColor(Black);
+  Rectangle(CX-132,Y,CX+132,Y+116);
+  SetColor(Yellow);
+  Rectangle(CX-129,Y+3,CX+129,Y+113);
+  SetFillStyle(SolidFill, LightGray);
+  Bar(CX-125,Y+7,CX+125,Y+109);
+  { Robe, shoulders and long hair. }
+  Oval(CX+42,Y+99,42,10,Brown);
+  Oval(CX+42,Y+55,28,36,DarkGray);
+  Oval(CX+42,Y+49,24,30,White);
+  Oval(CX+42,Y+44,18,23,LightGray);
+  { Soft cap and its brim. }
+  Oval(CX+40,Y+22,29,12,Brown);
+  Oval(CX+41,Y+30,32,5,Black);
+  { Brows, eyes and the nose in a simple engraved style. }
+  SetColor(DarkGray);
+  Line(CX+29,Y+41,CX+37,Y+40);
+  Line(CX+47,Y+40,CX+55,Y+41);
+  SetColor(Black);
+  Line(CX+32,Y+44,CX+35,Y+44);
+  Line(CX+49,Y+44,CX+52,Y+44);
+  Line(CX+43,Y+44,CX+40,Y+54);
+  Line(CX+40,Y+54,CX+46,Y+54);
+  { Moustache and tapered beard, with individual engraved strands. }
+  Oval(CX+35,Y+60,10,4,White);
+  Oval(CX+49,Y+60,10,4,White);
+  SetColor(White);
+  For J:=-18 To 18 Do
+   Line(CX+42+J,Y+64,CX+42+J Div 4,Y+103-Abs(J) Div 2);
+  SetColor(DarkGray);
+  For J:=-3 To 3 Do
+   Line(CX+42+J*5,Y+67,CX+42+J,Y+98-Abs(J)*2);
+  { Wooden artist's palette, thumb hole and bright paint dabs. }
+  Oval(CX-61,Y+77,49,26,Brown);
+  SetColor(Black);
+  Ellipse(CX-61,Y+77,0,360,49,26);
+  Oval(CX-35,Y+70,8,6,Black);
+  Oval(CX-35,Y+70,5,4,LightGray);
+  Oval(CX-88,Y+68,7,5,Red);
+  Oval(CX-68,Y+60,7,5,Yellow);
+  Oval(CX-48,Y+88,7,5,Blue);
+  Oval(CX-73,Y+91,7,5,Green);
+  Oval(CX-94,Y+84,6,4,White);
+  { Raised sleeve connects the painter's shoulder to his brush hand. }
+  For J:=-6 To 6 Do Begin
+   SetColor(Brown);
+   Line(CX+65,Y+98+J,CX+89,Y+81+J);
+  End;
+  SetColor(Black);
+  Line(CX+65,Y+104,CX+93,Y+85);
+  Line(CX+65,Y+92,CX+85,Y+75);
+  { Brush stands to the right of the portrait, clear of the palette. }
+  For J:=0 To 4 Do Begin
+   SetColor(Black);
+   Line(CX+84+J,Y+99,CX+99+J,Y+39);
+  End;
+  For J:=1 To 3 Do Begin
+   SetColor(Yellow);
+   Line(CX+84+J,Y+98,CX+99+J,Y+39);
+   SetColor(White);
+   Line(CX+99+J,Y+39,CX+102+J,Y+29);
+   SetColor(Black);
+   Line(CX+102+J,Y+29,CX+108,Y+12);
+  End;
+  SetColor(DarkGray);
+  Line(CX+100,Y+38,CX+104,Y+39);
+  Line(CX+102,Y+29,CX+106,Y+30);
+  { Palm and curled fingers overlap the handle to show a firm grip. }
+  Oval(CX+91,Y+77,9,10,Black);
+  Oval(CX+91,Y+77,8,9,LightGray);
+  SetColor(White);
+  Line(CX+86,Y+71,CX+94,Y+73);
+  Line(CX+86,Y+75,CX+95,Y+77);
+  Line(CX+86,Y+79,CX+94,Y+81);
+  SetColor(DarkGray);
+  Line(CX+87,Y+73,CX+94,Y+75);
+  Line(CX+87,Y+77,CX+94,Y+79);
+  Line(CX+88,Y+81,CX+93,Y+83);
+  Oval(CX+96,Y+72,3,5,White);
+ End;
 Begin
  { Messages multilignes, separes par LF (ou CR/LF). }
  LineCount := 0;
@@ -12436,7 +12530,12 @@ Begin
    BoxW := TextWidth(Lines[I]) + 40;
  If TextWidth(Title) + 40 > BoxW Then BoxW := TextWidth(Title) + 40;
  If BoxW < 240 Then BoxW := 240;
- BoxH := 90 + (LineCount - 1) * 16;
+ ArtH := 0;
+ If Title = 'A propos' Then Begin
+  ArtH := 130;
+  If BoxW < 304 Then BoxW := 304;
+ End;
+ BoxH := 90 + ArtH + (LineCount - 1) * 16;
  BoxX := (ScreenWidth - BoxW) div 2;
  BoxY := (ScreenHeight - BoxH) div 2;
 
@@ -12449,8 +12548,10 @@ Begin
  SetColor(White);
  OutTextXY(BoxX + 8, BoxY + 5, Title);
  SetColor(Black);
+ If ArtH > 0 Then DrawAboutPainter(BoxX + BoxW Div 2, BoxY + 27);
+ SetColor(Black);
  For I := 1 To LineCount Do
-  OutTextXY(BoxX + 20, BoxY + 35 + (I - 1) * 16, Lines[I]);
+  OutTextXY(BoxX + 20, BoxY + 35 + ArtH + (I - 1) * 16, Lines[I]);
  BtnX1 := BoxX + BoxW div 2 - 30;
  BtnY1 := BoxY + BoxH - 25;
  BtnX2 := BoxX + BoxW div 2 + 30;

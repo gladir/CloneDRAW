@@ -87,7 +87,7 @@ Apercu de PAINT :
 	</tr>
 </table>
 
-Aperçu de Photoshop :
+Aperçu de PhotoEditor :
 
 <img width="639" height="475" alt="image" src="https://github.com/user-attachments/assets/3d8e4b14-c858-46b8-9fbf-f0c0d8ef4330" />
 
@@ -361,7 +361,7 @@ Voici la liste des différents fichiers proposés dans CloneDRAW :
 		</tr>
 		<tr>
 			<td><b>PSP.PAS</b></td>
-			<td>Cette commande permet de lancer un clone de Photoshop.</td>
+			<td>Cette commande permet de lancer PhotoEditor.</td>
 		</tr>
 		<tr>
 			<td><b>SCAN.PAS</b></td>

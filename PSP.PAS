@@ -5957,8 +5957,56 @@ Var X1, Y1, X2, Y2, BX1, BY1, BX2, BY2: Integer;
     MX, MY, MB, OldMB: Integer;
     Lines: Array[0..MAX_LINES-1] of String;
     NLines, MaxLineLen, MaxChars, DlgW, DlgH, TextY, I: Integer;
-    Para, Line, W: String;
+    ArtH: Integer;
+    Para, TextLine, W: String;
     PStart, PEnd, Pos2, WordStart, WLen, TitleW, ContentW: Integer;
+
+ Procedure DrawAboutArt(CX, TopY: Integer);
+ Var AX, AY: Integer;
+
+  Procedure Photo(PX, PY: Integer; Sky, Ground: Byte);
+  Begin
+   FillRect(PX+2, PY+2, PX+47, PY+33, DarkGray);
+   FillRect(PX, PY, PX+45, PY+31, White);
+   FillRect(PX+3, PY+3, PX+42, PY+23, Sky);
+   FillRect(PX+3, PY+17, PX+42, PY+23, Ground);
+   SetColor(Yellow);
+   Circle(PX+33, PY+8, 3);
+   SetColor(Ground);
+   Line(PX+5, PY+17, PX+15, PY+9);
+   Line(PX+15, PY+9, PX+25, PY+17);
+  End;
+
+ Begin
+  AX := CX-110;
+  AY := TopY;
+  { Six small prints surround the camera. }
+  Photo(AX+4, AY+4, LightBlue, Green);
+  Photo(AX+86, AY, LightCyan, Brown);
+  Photo(AX+169, AY+7, LightBlue, Green);
+  Photo(AX, AY+51, LightCyan, Green);
+  Photo(AX+88, AY+59, LightBlue, Brown);
+  Photo(AX+174, AY+52, LightCyan, Green);
+  { Camera body, viewfinder, flash and shutter button. }
+  FillRect(CX-43, AY+29, CX+46, AY+73, Black);
+  FillRect(CX-45, AY+26, CX+43, AY+70, DarkGray);
+  DrawBevel(CX-45, AY+26, CX+43, AY+70, True);
+  FillRect(CX-23, AY+18, CX+10, AY+27, Black);
+  FillRect(CX-16, AY+21, CX+3, AY+26, LightBlue);
+  FillRect(CX+23, AY+22, CX+35, AY+25, LightRed);
+  FillRect(CX-37, AY+33, CX-23, AY+41, White);
+  FillRect(CX+27, AY+44, CX+36, AY+63, Black);
+  SetFillStyle(SolidFill, Black);
+  FillEllipse(CX, AY+49, 20, 20);
+  SetColor(LightGray);
+  Circle(CX, AY+49, 19);
+  SetFillStyle(SolidFill, Blue);
+  FillEllipse(CX, AY+49, 14, 14);
+  SetColor(LightCyan);
+  Circle(CX, AY+49, 12);
+  SetFillStyle(SolidFill, White);
+  FillEllipse(CX-5, AY+44, 4, 3);
+ End;
 
  Procedure AddLine(Const S: String);
  Begin
@@ -5971,7 +6019,7 @@ Var X1, Y1, X2, Y2, BX1, BY1, BX2, BY2: Integer;
 
  Procedure WrapParagraph(Const Pa: String);
  Begin
-  Line := '';
+  TextLine := '';
   Pos2 := 1;
   If Pa = '' Then Begin AddLine(''); Exit; End;
   While Pos2 <= Length(Pa) Do Begin
@@ -5982,15 +6030,15 @@ Var X1, Y1, X2, Y2, BX1, BY1, BX2, BY2: Integer;
    If WLen <= 0 Then Break;
    W := Copy(Pa, WordStart, WLen);
    While Length(W) > MaxChars Do Begin
-    If Length(Line) > 0 Then Begin AddLine(Line); Line := ''; End;
+    If Length(TextLine) > 0 Then Begin AddLine(TextLine); TextLine := ''; End;
     AddLine(Copy(W, 1, MaxChars));
     W := Copy(W, MaxChars+1, Length(W));
    End;
-   If Line = '' Then Line := W
-   Else If Length(Line) + 1 + Length(W) <= MaxChars Then Line := Line + ' ' + W
-   Else Begin AddLine(Line); Line := W; End;
+   If TextLine = '' Then TextLine := W
+   Else If Length(TextLine) + 1 + Length(W) <= MaxChars Then TextLine := TextLine + ' ' + W
+   Else Begin AddLine(TextLine); TextLine := W; End;
   End;
-  If Line <> '' Then AddLine(Line);
+  If TextLine <> '' Then AddLine(TextLine);
  End;
 
 Begin
@@ -6026,7 +6074,9 @@ Begin
  If TitleW + 24 > DlgW Then DlgW := TitleW + 24;
  If DlgW > ScreenWidth - 20 Then DlgW := ScreenWidth - 20;
 
- DlgH := PAD_TOP + NLines * LINE_H + PAD_BOT + BTN_H + 10;
+ ArtH := 0;
+ If Title = 'A propos' Then ArtH := 100;
+ DlgH := PAD_TOP + ArtH + NLines * LINE_H + PAD_BOT + BTN_H + 10;
  If DlgH < 90 Then DlgH := 90;
  If DlgH > ScreenHeight - 40 Then DlgH := ScreenHeight - 40;
 
@@ -6041,7 +6091,9 @@ Begin
  SetColor(UI_TEXT_LITE);
  OutTextXY(X1+8, Y1+5, Title);
  SetColor(UI_TEXT);
- TextY := Y1 + PAD_TOP;
+ If ArtH > 0 Then DrawAboutArt(X1 + DlgW Div 2, Y1 + PAD_TOP);
+ SetColor(UI_TEXT);
+ TextY := Y1 + PAD_TOP + ArtH;
  For I := 0 To NLines-1 Do
   OutTextXY(X1 + PAD_X, TextY + I*LINE_H, Lines[I]);
 

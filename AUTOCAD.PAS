@@ -997,6 +997,10 @@ Var
  CurrentLineType: Byte;                                { Type de ligne courant }
  LwDisplay: Boolean;            { afficher les epaisseurs de ligne a l'ecran }
  LwThick: Integer;              { epaisseur (pixels) de l'objet en cours de trace }
+ LtType: Byte;                  { type de ligne de l'objet en cours de trace (0 = continu) }
+ LtScale: Real;                { echelle des motifs de type de ligne }
+ PatIdx: Integer;              { element du motif en cours }
+ PatRem: Real;                 { longueur restante de l'element en cours }
  DwgHasLW: Boolean;            { le fichier DWG lu contient l'epaisseur de chaque entite }
  CurrentLineWeight: Integer;                           { Épaisseur de ligne courante }
  CurrentTextStyleName: String[16];                     { Style de texte courant }
@@ -1043,6 +1047,7 @@ Procedure CommandContextMenu(X, Y: Integer); Forward;
 Procedure UnitsDialog; Forward;
 Procedure PointStyleDialog; Forward;
 Procedure LineWeightDialog; Forward;
+Procedure LineTypeDialog; Forward;
 Function CmdRunToolbar(Const Cmd: String): Boolean; Forward;
 Procedure HandleMiddleClick(X, Y: Integer); Forward;
 
@@ -4590,8 +4595,29 @@ Begin
  If (Style And 64) <> 0 Then Rectangle(X - Half, Y - Half, X + Half, Y + Half);
 End;
 
-{ Traits epais (epaisseur d'un objet en pixels, dans LwThick) }
-Procedure TLine(X1, Y1, X2, Y2: Integer);
+{ Motifs des types de ligne : longueurs trait / vide / trait... en pixels }
+Const
+ LtCnt: Array[0..5] Of Integer = (0, 2, 2, 4, 6, 4);
+ LtPat: Array[0..5, 0..5] Of Integer =
+  ((0, 0, 0, 0, 0, 0),
+   (12, 6, 0, 0, 0, 0),
+   (2, 6, 0, 0, 0, 0),
+   (14, 5, 2, 5, 0, 0),
+   (14, 5, 2, 5, 2, 5),
+   (24, 5, 6, 5, 0, 0));
+
+{ Remet le motif au debut (a appeler avant chaque objet) }
+Procedure ResetPattern;
+Begin
+ PatIdx := 0;
+ If (LtType > 0) And (LtType <= 5) Then Begin
+  PatRem := LtPat[LtType, 0] * LtScale;
+  If PatRem < 0.3 Then PatRem := 0.3;
+ End Else PatRem := 0;
+End;
+
+{ Trait plein d'epaisseur LwThick }
+Procedure TSolid(X1, Y1, X2, Y2: Integer);
 Var K, A, B: Integer;
 Begin
  If LwThick <= 1 Then Begin Line(X1, Y1, X2, Y2); Exit; End;
@@ -4604,16 +4630,52 @@ Begin
  End;
 End;
 
-Procedure TCircle(X, Y, R: Integer);
-Var K, A, B: Integer;
+{ Trait d'epaisseur LwThick avec le motif LtType (la phase se poursuit d'un trait au suivant) }
+Procedure TLine(X1, Y1, X2, Y2: Integer);
+Var Dx, Dy, L, Pos, Stp: Real;
 Begin
- If LwThick <= 1 Then Begin Circle(X, Y, R); Exit; End;
- A := -((LwThick - 1) Div 2);
- B := LwThick Div 2;
- For K := A To B Do
-  If R + K >= 1 Then Circle(X, Y, R + K);
+ If (LtType = 0) Or (LtType > 5) Then Begin TSolid(X1, Y1, X2, Y2); Exit; End;
+ Dx := X2 - X1; Dy := Y2 - Y1;
+ L := Sqrt(Dx * Dx + Dy * Dy);
+ If L < 0.5 Then Exit;
+ Pos := 0;
+ While Pos < L - 0.000001 Do Begin
+  Stp := PatRem;
+  If Stp > L - Pos Then Stp := L - Pos;
+  If (PatIdx And 1) = 0 Then
+   TSolid(Round(X1 + Dx * Pos / L), Round(Y1 + Dy * Pos / L),
+          Round(X1 + Dx * (Pos + Stp) / L), Round(Y1 + Dy * (Pos + Stp) / L));
+  Pos := Pos + Stp;
+  PatRem := PatRem - Stp;
+  If PatRem <= 0.000001 Then Begin
+   PatIdx := (PatIdx + 1) Mod LtCnt[LtType];
+   PatRem := LtPat[LtType, PatIdx] * LtScale;
+   If PatRem < 0.3 Then PatRem := 0.3;
+  End;
+ End;
 End;
 
+Procedure TCircle(X, Y, R: Integer);
+Var K, A, B, N: Integer; Ang0, Ang1: Real;
+Begin
+ If (LtType = 0) Or (LtType > 5) Then Begin
+  If LwThick <= 1 Then Begin Circle(X, Y, R); Exit; End;
+  A := -((LwThick - 1) Div 2);
+  B := LwThick Div 2;
+  For K := A To B Do
+   If R + K >= 1 Then Circle(X, Y, R + K);
+  Exit;
+ End;
+ N := Round(2 * Pi * R / 5);
+ If N < 24 Then N := 24;
+ If N > 300 Then N := 300;
+ For K := 0 To N - 1 Do Begin
+  Ang0 := 2 * Pi * K / N;
+  Ang1 := 2 * Pi * (K + 1) / N;
+  TLine(X + Round(R * Cos(Ang0)), Y - Round(R * Sin(Ang0)),
+        X + Round(R * Cos(Ang1)), Y - Round(R * Sin(Ang1)));
+ End;
+End;
 { epaisseur en pixels (96 ppp) d'un objet : 1/100 mm -> pixels }
 Function LineWeightPx(ObjIdx: Integer): Integer;
 Var W, Lay, P: Integer;
@@ -4654,6 +4716,8 @@ Begin
 
   SetColor(ObjColor);
   LwThick := LineWeightPx(I);
+  LtType := GetObjectEffectiveLineType(I);
+  ResetPattern;
 
   Case DrawObjects[I].ObjType of
    OBJ_LINE: Begin
@@ -4762,6 +4826,7 @@ Begin
  End;
 
  LwThick := 1;
+ LtType := 0;
  { Dessiner les références de blocs - TODO 20 }
  For I := 0 to BlockRefCount - 1 do Begin
   If BlockRefs[I].Visible and (BlockRefs[I].BlockIndex >= 0) Then
@@ -9899,6 +9964,10 @@ Begin
  CurrentUnits := 1;            { Decimal par defaut }
  LwDisplay := True;
  LwThick := 1;
+ LtType := 0;
+ LtScale := 1.0;
+ PatIdx := 0;
+ PatRem := 0;
  UnitPrec := 2;
  AngleMode := 0;
  AnglePrec := 1;
@@ -14097,7 +14166,8 @@ Begin
  Else WriteDWGByte(F, 100 + Round(CurrentPointSize));
  If LwDisplay Then WriteDWGByte(F, 1) Else WriteDWGByte(F, 2);
  WriteDWGByte(F, 1);          { chaque entite porte son epaisseur de ligne }
- For I := 11 to 32 do
+ WriteDWGByte(F, Round(LtScale * 10));
+ For I := 12 to 32 do
   WriteDWGByte(F, 0);
 End;
 
@@ -14282,8 +14352,10 @@ Begin
   If I = 1 Then LwDisplay := True Else If I = 2 Then LwDisplay := False;
   I := ReadDWGByte(F);
   DwgHasLW := I = 1;
+  I := ReadDWGByte(F);
+  If (I >= 1) And (I <= 100) Then LtScale := I / 10.0 Else LtScale := 1.0;
   If (CurrentUnits >= 3) And (UnitPrec > 6) Then UnitPrec := 6;
-  For I := 11 to 32 do
+  For I := 12 to 32 do
    Dummy := ReadDWGByte(F);
  End Else Begin
   For I := 2 to 32 do
@@ -18465,9 +18537,11 @@ Begin
         CommandBuffer := '';
        End;
        2: Begin { Linetype... }
-        PendingFileAction := 22;
-        CommandPrompt := 'Type de ligne (0=Continu 1=Tirets 2=Pointille 3=Mixte 4=Phantom):';
-        CommandBuffer := '';
+        MenuActive := False;
+        ActiveMenu := -1;
+        ActiveMenuItem := -1;
+        DrawInterface;
+        LineTypeDialog;
        End;
        3: Begin { Lineweight... }
         MenuActive := False;
@@ -20053,8 +20127,7 @@ Begin
  CmdFld('Nouveau nom', 'Calque2', True); CmdSep('=');
  CmdAdd(3, 'Couleur', 21, 'Couleur courante (0..255, 256=ByLayer):');
  CmdFld('Couleur (0-255, 256=ByLayer)', '1', False);
- CmdAdd(3, 'Type de ligne', 22, 'Type de ligne (0=Continu 1=Tirets 2=Pointille 3=Mixte 4=Phantom):');
- CmdFld('Type (0-4)', '0', False);
+ CmdAdd(3, 'Type de ligne...', 2053, '');
  CmdAdd(3, 'Epaisseur de ligne...', 2052, '');
  CmdAdd(3, 'Style de texte', 24, 'Nom du style de texte courant:');
  CmdFld('Nom du style', 'Standard', True);
@@ -20129,6 +20202,7 @@ Begin
   2050: UnitsDialog;
   2051: PointStyleDialog;
   2052: LineWeightDialog;
+  2053: LineTypeDialog;
  End;
 End;
 
@@ -22496,6 +22570,268 @@ Begin
   Else CommandLastLine := 'Epaisseur de ligne = ' + LabelOf(Sel);
   If ApplySel And (SelectionSet.Count > 0) Then CommandLastLine := CommandLastLine + ' (selection modifiee)';
  End Else CommandLastLine := '*Cancel*';
+ DrawInterface;
+End;
+
+{ ============================================================================ }
+{ Format > Type de ligne : choix du motif, echelle et apercu                    }
+{ ============================================================================ }
+
+Procedure LineTypeDialog;
+Const
+ DW = 616;
+ DH = 340;
+Var
+ DX1, DY1, DX2, DY2, I: Integer;
+ Sel: Integer;                 { type de ligne choisi }
+ SScale: String;               { echelle (texte) }
+ ApplySel: Boolean;
+ FG: Integer;                  { 0 = liste, 1 = echelle }
+ Fresh: Boolean;
+ Done, Res: Boolean;
+ Ch: Char;
+ MX, MY, MB, OldMB: LongInt;
+ VC: Integer;
+ OkX1, OkY1, OkX2, OkY2, CcX1, CcX2: Integer;
+ PX1, PY1, PX2, PY2: Integer;
+ SavedType: Byte;
+ SavedThick: Integer;
+
+ Function NumStr(R: Real): String;
+ Var T: String;
+ Begin
+  Str(R:0:2, T);
+  While (Length(T) > 1) And (T[Length(T)] = '0') Do Delete(T, Length(T), 1);
+  If (Length(T) > 0) And (T[Length(T)] = '.') Then Delete(T, Length(T), 1);
+  NumStr := T;
+ End;
+
+ Function ScaleVal: Real;
+ Var V: Real; Cd, P: Integer; S: String;
+ Begin
+  S := SScale;
+  For P := 1 To Length(S) Do If S[P] = ',' Then S[P] := '.';
+  Val(S, V, Cd);
+  If (Cd <> 0) Or (S = '') Then V := 1.0;
+  If V < 0.1 Then V := 0.1;
+  If V > 10 Then V := 10;
+  ScaleVal := V;
+ End;
+
+ Function WeightPx: Integer;
+ Var W, P: Integer;
+ Begin
+  W := CurrentLineWeight;
+  If W = 0 Then W := 25;
+  If Not LwDisplay Then Begin WeightPx := 1; Exit; End;
+  P := Round(W * 0.0378);
+  If P < 1 Then P := 1;
+  If P > 8 Then P := 8;
+  WeightPx := P;
+ End;
+
+ { description du motif : trait / vide en pixels }
+ Function PatText(T: Integer): String;
+ Var K: Integer; S, N: String;
+ Begin
+  If T = 0 Then Begin PatText := 'Trait continu'; Exit; End;
+  S := '';
+  For K := 0 To LtCnt[T] - 1 Do Begin
+   Str(Round(LtPat[T, K] * ScaleVal), N);
+   If K > 0 Then S := S + ' ';
+   If (K And 1) = 0 Then S := S + N + 'T' Else S := S + N + 'V';
+  End;
+  PatText := S;
+ End;
+
+ Procedure Check(X, Y: Integer; On: Boolean; Const Cap: String);
+ Begin
+  FD_Box(X, Y, X + 10, Y + 10, White);
+  FD_Bevel(X, Y, X + 10, Y + 10, False);
+  If On Then Begin
+   SetColor(Blue);
+   Line(X + 2, Y + 5, X + 4, Y + 8);
+   Line(X + 4, Y + 8, X + 8, Y + 2);
+   Line(X + 2, Y + 4, X + 4, Y + 7);
+   Line(X + 4, Y + 7, X + 8, Y + 1);
+  End;
+  SetColor(Black);
+  OutTextXY(X + 16, Y + 1, Cap);
+ End;
+
+ Procedure Paint;
+ Var
+  K, X, Y, RX, SvScale: Integer;
+  S: String;
+  SvLt: Byte;
+ Begin
+  HideMouse;
+  FD_Box(DX1, DY1, DX2, DY2, LightGray);
+  FD_Bevel(DX1, DY1, DX2, DY2, True);
+  FD_Box(DX1 + 1, DY1 + 1, DX2 - 1, DY1 + 16, Blue);
+  SetColor(White);
+  OutTextXY(DX1 + 8, DY1 + 5, 'Type de ligne');
+
+  If FG = 0 Then SetColor(Blue) Else SetColor(Black);
+  OutTextXY(DX1 + 14, DY1 + 24, 'Types de ligne');
+  FD_Box(DX1 + 12, DY1 + 36, DX1 + 346, DY1 + 36 + 6 * 24 + 4, White);
+  FD_Bevel(DX1 + 12, DY1 + 36, DX1 + 346, DY1 + 36 + 6 * 24 + 4, False);
+  LtScale := ScaleVal;
+  LwThick := WeightPx;
+  For K := 0 To 5 Do Begin
+   X := DX1 + 14;
+   Y := DY1 + 38 + K * 24;
+   If K = Sel Then Begin
+    FD_Box(X, Y, X + 330, Y + 22, Blue);
+    SetColor(White);
+   End Else SetColor(Black);
+   OutTextXY(X + 6, Y + 7, LineTypeName(K));
+   LtType := K;
+   ResetPattern;
+   If K = Sel Then SetColor(White) Else SetColor(Black);
+   TLine(X + 112, Y + 11, X + 322, Y + 11);
+  End;
+  LtType := 0;
+
+  { options }
+  SetColor(Black);
+  OutTextXY(DX1 + 14, DY1 + 196, 'Echelle (0.1 a 10) :');
+  FD_Box(DX1 + 180, DY1 + 192, DX1 + 244, DY1 + 208, White);
+  If FG = 1 Then Begin
+   SetColor(Blue);
+   Rectangle(DX1 + 180, DY1 + 192, DX1 + 244, DY1 + 208);
+   Rectangle(DX1 + 181, DY1 + 193, DX1 + 243, DY1 + 207);
+  End Else FD_Bevel(DX1 + 180, DY1 + 192, DX1 + 244, DY1 + 208, False);
+  If (FG = 1) And Fresh Then Begin
+   FD_Box(DX1 + 183, DY1 + 195, DX1 + 185 + TextWidth(SScale), DY1 + 205, Blue);
+   SetColor(White);
+  End Else SetColor(Black);
+  OutTextXY(DX1 + 184, DY1 + 196, SScale);
+  If (FG = 1) And Not Fresh Then Begin
+   SetColor(Black);
+   OutTextXY(DX1 + 184 + TextWidth(SScale), DY1 + 196, '_');
+  End;
+  Check(DX1 + 14, DY1 + 220, ApplySel, 'Appliquer aux objets selectionnes');
+  SetColor(Black);
+  OutTextXY(DX1 + 14, DY1 + 244, 'Motif (pixels) :');
+  SetColor(Blue);
+  OutTextXY(DX1 + 14, DY1 + 258, PatText(Sel));
+  SetColor(DarkGray);
+  OutTextXY(DX1 + 14, DY1 + 276, 'T = trait   V = vide');
+
+  { apercu }
+  SetColor(Black);
+  OutTextXY(PX1, DY1 + 24, 'Apercu');
+  SetViewPort(PX1 + 1, PY1 + 1, PX2 - 1, PY2 - 1, True);
+  SetFillStyle(SolidFill, Black);
+  Bar(0, 0, PX2 - PX1, PY2 - PY1);
+  RX := PX2 - PX1;
+  LtType := Sel;
+  LwThick := WeightPx;
+  SetColor(White);
+  ResetPattern; TLine(10, 30, RX - 10, 30);
+  ResetPattern; TLine(14, 150, 100, 70);
+  ResetPattern;
+  TLine(118, 66, RX - 14, 66); TLine(RX - 14, 66, RX - 14, 106);
+  TLine(RX - 14, 106, 118, 106); TLine(118, 106, 118, 66);
+  ResetPattern;
+  TCircle(RX - 62, 132, 22);
+  LtType := 0;
+  LwThick := 1;
+  SetViewPort(0, 0, ScreenWidth - 1, ScreenHeight - 1, True);
+  FD_Bevel(PX1, PY1, PX2, PY2, False);
+  SetColor(Black);
+  OutTextXY(PX1, PY2 + 8, 'Type : ' + LineTypeName(Sel));
+  OutTextXY(PX1, PY2 + 20, 'Echelle : ' + NumStr(ScaleVal));
+  OutTextXY(PX1, PY2 + 32, 'Epaisseur : ' + NumStr(WeightPx) + ' px');
+
+  FD_Button(OkX1, OkY1, OkX2, OkY2, 'OK');
+  FD_Button(CcX1, OkY1, CcX2, OkY2, 'Annuler');
+  ShowMouse;
+ End;
+
+Begin
+ Sel := CurrentLineType;
+ If Sel > 5 Then Sel := 0;
+ SScale := NumStr(LtScale);
+ ApplySel := False;
+ FG := 0; Fresh := True;
+ DX1 := (ScreenWidth - DW) Div 2; If DX1 < 0 Then DX1 := 0;
+ DY1 := (ScreenHeight - DH) Div 2; If DY1 < 0 Then DY1 := 0;
+ DX2 := DX1 + DW; DY2 := DY1 + DH;
+ PX1 := DX1 + 360; PX2 := DX2 - 14; PY1 := DY1 + 38; PY2 := DY1 + 200;
+ OkX1 := DX2 - 200; OkX2 := DX2 - 110; OkY1 := DY2 - 32; OkY2 := DY2 - 10;
+ CcX1 := DX2 - 100; CcX2 := DX2 - 12;
+ Paint;
+ While KeyPressed Do Ch := ReadKey;
+ Repeat GetMouseState(MX, MY, MB); Until (MB And 3) = 0;
+ OldMB := 0; Done := False; Res := False;
+ Repeat
+  If KeyPressed Then Begin
+   Ch := ReadKey;
+   If Ch = #0 Then Begin
+    Ch := ReadKey;
+    If FG = 0 Then Begin
+     Case Ch Of
+      #72, #75: If Sel > 0 Then Dec(Sel);
+      #80, #77: If Sel < 5 Then Inc(Sel);
+      #71: Sel := 0;
+      #79: Sel := 5;
+     End;
+     Paint;
+    End;
+   End Else Begin
+    Case Ch Of
+     #27: Done := True;
+     #13: Begin Res := True; Done := True; End;
+     #9: Begin FG := 1 - FG; Fresh := True; Paint; End;
+     #8: If FG = 1 Then Begin
+      If Fresh Then SScale := '' Else If Length(SScale) > 0 Then Delete(SScale, Length(SScale), 1);
+      Fresh := False;
+      Paint;
+     End;
+    Else
+     If (FG = 1) And (((Ch >= '0') And (Ch <= '9')) Or (Ch = '.') Or (Ch = ',')) Then Begin
+      If Fresh Then Begin SScale := ''; Fresh := False; End;
+      If Length(SScale) < 6 Then SScale := SScale + Ch;
+      Paint;
+     End;
+    End;
+   End;
+  End;
+  GetMouseState(MX, MY, MB);
+  If ((OldMB And 1) = 0) And ((MB And 1) <> 0) Then Begin
+   If (MX >= OkX1) And (MX <= OkX2) And (MY >= OkY1) And (MY <= OkY2) Then Begin Res := True; Done := True; End
+   Else If (MX >= CcX1) And (MX <= CcX2) And (MY >= OkY1) And (MY <= OkY2) Then Done := True
+   Else Begin
+    For I := 0 To 5 Do
+     If (MX >= DX1 + 14) And (MX <= DX1 + 344) And (MY >= DY1 + 38 + I * 24) And (MY < DY1 + 60 + I * 24) Then Begin
+      Sel := I; FG := 0; Paint;
+     End;
+    If (MX >= DX1 + 180) And (MX <= DX1 + 244) And (MY >= DY1 + 192) And (MY <= DY1 + 208) Then Begin
+     FG := 1; Fresh := True; Paint;
+    End;
+    If (MX >= DX1 + 14) And (MX <= DX1 + 300) And (MY >= DY1 + 218) And (MY <= DY1 + 232) Then Begin
+     ApplySel := Not ApplySel; Paint;
+    End;
+   End;
+  End;
+  OldMB := MB;
+ Until Done;
+ Repeat GetMouseState(MX, MY, MB); Until (MB And 3) = 0;
+ If Res Then Begin
+  CurrentLineType := Byte(Sel);
+  LtScale := ScaleVal;
+  If ApplySel Then
+   For I := 0 To SelectionSet.Count - 1 Do
+    If (SelectionSet.Objects[I] >= 0) And (SelectionSet.Objects[I] < ObjectCount) Then
+     DrawObjects[SelectionSet.Objects[I]].LineType := Byte(Sel);
+  MarkDocumentModified;
+  CommandLastLine := 'Type de ligne = ' + LineTypeName(Sel) + ', echelle ' + NumStr(LtScale);
+  If ApplySel And (SelectionSet.Count > 0) Then CommandLastLine := CommandLastLine + ' (selection modifiee)';
+ End Else CommandLastLine := '*Cancel*';
+ LtType := 0;
+ LwThick := 1;
  DrawInterface;
 End;
 

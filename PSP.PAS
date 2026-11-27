@@ -117,7 +117,7 @@ Function SFOpenURL(Window:Pointer;Operation,FileName,Parameters,
 Const
  VERSION_MAJOR = 1;
  VERSION_MINOR = 0;
- PROGRAM_NAME = 'PSP - Clone Photoshop';
+ PROGRAM_NAME = 'PSP - PhotoEditor';
 
  MENUBAR_HEIGHT  = 16;
  OPTIONSBAR_H    = 22;
@@ -17629,7 +17629,7 @@ Begin
    2: Begin ZoomLevel := 100; DrawFullUI; End;
   End;
   MENU_HELP: Case IIdx Of
-   0: ShowDialog('A propos', 'PSP - Clone Photoshop v1.0 - 2026');
+   0: ShowDialog('A propos', 'PSP - PhotoEditor v1.0 - 2026');
    1: ShowDialog('Raccourcis', 'V/M/B/E/G/K/T/Z - Outils. Ctrl+S/O/N/Z.');
   End;
  End;
@@ -18278,7 +18278,7 @@ End;
 Procedure ShowCommandLineHelp;
 Begin
  Assign(Output,'');Rewrite(Output);
- WriteLn(Output,'PSP - Cette commande permet de lancer Photoshop.');
+ WriteLn(Output,'PSP - Cette commande permet de lancer PhotoEditor.');
  WriteLn(Output);
  WriteLn(Output,'Syntaxe : PSP [-maxscreen] [-maxcolors] [image]');
  WriteLn(Output,'          PSP /?');

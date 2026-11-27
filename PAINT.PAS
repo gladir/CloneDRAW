@@ -1830,7 +1830,7 @@ Var
  X, Y, W, H: Integer;
  ItemHeight: Integer;
 Begin
- If (MenuIndex < 0) or (MenuIndex > 5) Then Exit;
+ If (MenuIndex < 0) or (MenuIndex > MENU_HELP) Then Exit;
 
  ItemHeight := 18;
  X := Menus[MenuIndex].X;
@@ -45061,14 +45061,12 @@ Begin
     1: Begin { À propos }
       Str(VERSION_MAJOR, InfoMsg);
       Str(VERSION_MINOR, NewName);
-      ShowMessage('A propos de PAINT',
+      ShowMessage('A propos',
             PROGRAM_NAME + #10 +
-            'Version : ' + InfoMsg + '.' + NewName + #10 +
             'Auteur : Sylvain Maltais' + #10 +
-            'Creation du produit : 2024' + #10 +
-            'Copyright (c) 2026 Sylvain Maltais' + #10 +
-            'Licence : MIT (voir LICENSE)' + #10 +
-            'Contact : support@gladir.com' + #10 +
+            'Licence : MIT' + #10 +
+            'Version : ' + InfoMsg + '.' + NewName + #10 +
+            'Date de conception : 2024' + #10 +
             'www.gladir.com/clonedraw');
     End;
    End;
@@ -45329,7 +45327,7 @@ Var
  Idx, Top, Bot: Integer;
 Begin
  MenuItemHitTest := -1;
- If (MenuIdx < 0) or (MenuIdx > 5) Then Exit;
+ If (MenuIdx < 0) or (MenuIdx > MENU_HELP) Then Exit;
  Top := MENUBAR_HEIGHT;
  Bot := Top + Menus[MenuIdx].ItemCount * 18 + 4;
  If (MX < Menus[MenuIdx].X) or

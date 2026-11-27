@@ -17629,7 +17629,11 @@ Begin
    2: Begin ZoomLevel := 100; DrawFullUI; End;
   End;
   MENU_HELP: Case IIdx Of
-   0: ShowDialog('A propos', 'PSP - PhotoEditor v1.0 - 2026');
+   0: ShowDialog('A propos', PROGRAM_NAME + #13#10 +
+       'Auteur : Sylvain Maltais' + #13#10 +
+       'Licence : MIT' + #13#10 +
+       'Version : 1.0' + #13#10 +
+       'Date de conception : 2026');
    1: ShowDialog('Raccourcis', 'V/M/B/E/G/K/T/Z - Outils. Ctrl+S/O/N/Z.');
   End;
  End;
